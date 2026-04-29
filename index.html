@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control d'Assistència AVIGE - IEHT Cambrils</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        :root {
+            --ieht-orange: #f37021;
+            --ieht-dark: #1e293b;
+            --bg-main: #ffffff;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--ieht-dark);
+            padding-bottom: 100px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .card {
+            background: white;
+            border-radius: 1.25rem;
+            box-shadow: 0 4px 15px -3px rgba(0, 0, 0, 0.05);
+            border: 1px solid #f1f5f9;
+            transition: transform 0.2s;
+        }
+
+        .border-risk-green { border-left: 6px solid #10b981; }
+        .border-risk-yellow { border-left: 6px solid var(--ieht-orange); }
+        .border-risk-red { border-left: 6px solid #ef4444; }
+
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            background-color: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .nav-active {
+            color: var(--ieht-orange) !important;
+            font-weight: 800;
+        }
+
+        .btn-primary {
+            background-color: var(--ieht-orange);
+            color: white;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .view-transition { animation: fadeIn 0.3s ease-out; }
+
+        .sticky-header {
+            position: sticky;
+            top: 0;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(8px);
+            z-index: 40;
+            border-bottom: 1px solid #f1f5f9;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PANTALLA INICIAL (HOME) -->
+    <section id="view-home" class="p-6 min-h-screen flex flex-col justify-center items-center view-transition text-center">
+        <div class="mb-8 w-20 h-20 bg-orange-100 rounded-3xl flex items-center justify-center text-orange-600 shadow-inner">
+            <i class="fas fa-user-clock text-4xl"></i>
+        </div>
+        
+        <h1 class="text-3xl font-black text-slate-800 mb-2 tracking-tight">AVIGE 1r</h1>
+        <p class="text-orange-500 font-bold uppercase tracking-widest text-xs mb-6">Control d'Assistència</p>
+        
+        <p class="text-slate-500 mb-4 max-w-xs text-sm">Gestiona el teu 20% de faltes d'assistència segons el nou horari.</p>
+        <p id="current-date-display" class="text-slate-400 text-xs mb-10 font-medium"></p>
+        
+        <button onclick="switchView('view-summary')" class="w-full max-w-sm btn-primary py-4 rounded-2xl font-bold text-lg shadow-lg active:scale-95 transition-transform">
+            Veure Estat Actual
+        </button>
+        
+        <p class="mt-12 text-slate-400 text-[10px] font-bold uppercase tracking-widest">Institut Escola d'Hoteleria i Turisme</p>
+    </section>
+
+    <!-- RESUM GENERAL -->
+    <section id="view-summary" class="hidden view-transition">
+        <div class="sticky-header p-4 flex justify-between items-center">
+            <div>
+                <h2 class="text-xl font-black text-slate-800">El meu 20%</h2>
+                <p class="text-[10px] text-slate-500 font-bold uppercase"><span class="today-label">--/--/----</span></p>
+            </div>
+            <button onclick="switchView('view-add-absence')" class="btn-primary w-10 h-10 rounded-full shadow-lg flex items-center justify-center">
+                <i class="fas fa-plus"></i>
+            </button>
+        </div>
+        
+        <div id="summary-container" class="p-4 space-y-3"></div>
+    </section>
+
+    <!-- HISTORIAL -->
+    <section id="view-history" class="p-4 hidden view-transition">
+        <h2 class="text-2xl font-black text-slate-800 mb-6">Registre de faltes</h2>
+        <div id="history-list" class="space-y-3"></div>
+    </section>
+
+    <!-- CONFIGURACIÓ -->
+    <section id="view-config" class="p-4 hidden view-transition">
+        <h2 class="text-2xl font-black text-slate-800 mb-6">Mòduls del Curs</h2>
+        <div id="ra-list" class="grid grid-cols-1 gap-2 mb-8"></div>
+        
+        <div class="card p-5 bg-slate-50 border-dashed border-2">
+            <h3 class="font-bold mb-4 text-slate-600 text-sm uppercase tracking-wider">Afegir Mòdul Personalitzat</h3>
+            <form id="ra-form" class="space-y-3">
+                <input type="text" id="ra-name" class="w-full border border-slate-200 p-3 rounded-xl text-sm" placeholder="Nom del mòdul" required>
+                <input type="number" id="ra-hours" class="w-full border border-slate-200 p-3 rounded-xl text-sm" placeholder="Hores totals" required>
+                <button type="submit" class="w-full bg-slate-800 text-white py-3 rounded-xl font-bold text-sm">Afegir</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- REGISTRE DE FALTA -->
+    <section id="view-add-absence" class="p-4 hidden view-transition">
+        <div class="flex items-center gap-4 mb-6">
+            <button onclick="switchView('view-summary')" class="text-slate-400"><i class="fas fa-chevron-left text-xl"></i></button>
+            <h2 class="text-2xl font-black text-slate-800">Registrar Falta</h2>
+        </div>
+
+        <form id="absence-form" class="card p-6 space-y-5">
+            <div>
+                <label class="block text-[10px] font-black text-slate-400 uppercase mb-2">Mòdul / Assignatura</label>
+                <select id="abs-ra-id" class="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl font-medium" required></select>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-2">Data</label>
+                    <input type="date" id="abs-date" class="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl text-sm" required>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-2">Hores</label>
+                    <input type="number" id="abs-hours" step="0.5" value="1" class="w-full bg-slate-50 border border-slate-200 p-3 rounded-xl text-sm" required>
+                </div>
+            </div>
+            <button type="submit" class="w-full btn-primary py-4 rounded-xl font-bold shadow-lg active:scale-95 transition-transform">Guardar Falta</button>
+        </form>
+    </section>
+
+    <!-- NAVEGACIÓ -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 flex justify-around items-center py-4 px-6 z-50">
+        <button onclick="switchView('view-summary')" class="flex flex-col items-center gap-1 text-slate-400" id="nav-summary">
+            <i class="fas fa-layer-group text-xl"></i>
+            <span class="text-[9px] uppercase font-bold">Estat</span>
+        </button>
+        <button onclick="switchView('view-history')" class="flex flex-col items-center gap-1 text-slate-400" id="nav-history">
+            <i class="fas fa-history text-xl"></i>
+            <span class="text-[9px] uppercase font-bold">Historial</span>
+        </button>
+        <button onclick="switchView('view-config')" class="flex flex-col items-center gap-1 text-slate-400" id="nav-config">
+            <i class="fas fa-book text-xl"></i>
+            <span class="text-[9px] uppercase font-bold">Mòduls</span>
+        </button>
+    </nav>
+
+    <!-- MODAL -->
+    <div id="custom-modal" class="hidden fixed inset-0 bg-slate-900/40 z-[100] flex items-center justify-center p-6 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-xs text-center shadow-2xl">
+            <div class="w-16 h-16 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-check text-2xl"></i>
+            </div>
+            <h3 id="modal-title" class="text-xl font-bold mb-2">Fet!</h3>
+            <p id="modal-desc" class="text-sm text-slate-500 mb-8">S'ha registrat correctament.</p>
+            <button onclick="closeModal()" class="w-full btn-primary py-3 rounded-2xl font-bold">Continuar</button>
+        </div>
+    </div>
+
+    <script>
+        // Data de referència: 29 d'abril de 2026
+        let todayObj = new Date(2026, 3, 29);
+        const getFormattedDate = (date) => date.toLocaleDateString('ca-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+        const getISODate = (date) => date.toISOString().split('T')[0];
+        const TODAY_ISO = getISODate(todayObj);
+
+        let state = {
+            ras: [
+                { id: 1, name: "Anglès Professional", totalHours: 66 },
+                { id: 2, name: "Gestió Prod. Turístics (M6)", totalHours: 66 },
+                { id: 3, name: "Protocol i Relacions P. (M4)", totalHours: 66 },
+                { id: 4, name: "Venda Serv. Turístics (M398)", totalHours: 198 },
+                { id: 5, name: "Estructura del Mercat (M0171)", totalHours: 66 },
+                { id: 6, name: "Digitalització (M1665)", totalHours: 33 },
+                { id: 7, name: "Màrqueting Turístic (M0173)", totalHours: 198 },
+                { id: 8, name: "Destinacions Turístiques (M383)", totalHours: 132 },
+                { id: 9, name: "Recursos Turístics (M384)", totalHours: 99 },
+                { id: 10, name: "Català", totalHours: 66 }
+            ],
+            absences: [
+                { id: 101, raId: 1, date: TODAY_ISO, hours: 1 },
+                { id: 102, raId: 2, date: TODAY_ISO, hours: 1 },
+                { id: 103, raId: 3, date: TODAY_ISO, hours: 1 },
+                { id: 104, raId: 4, date: TODAY_ISO, hours: 1 }
+            ]
+        };
+
+        function init() {
+            const dateDisplay = document.getElementById('current-date-display');
+            if (dateDisplay) dateDisplay.textContent = getFormattedDate(todayObj);
+            
+            document.querySelectorAll('.today-label').forEach(el => el.textContent = todayObj.toLocaleDateString('ca-ES'));
+            
+            renderSummary();
+            renderRAList();
+            updateRASelect();
+            
+            const dateInput = document.getElementById('abs-date');
+            if (dateInput) dateInput.value = TODAY_ISO;
+            
+            // Listeners
+            document.getElementById('ra-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('ra-name').value;
+                const hours = document.getElementById('ra-hours').value;
+                state.ras.push({ id: Date.now(), name, totalHours: parseFloat(hours) });
+                e.target.reset(); renderRAList(); updateRASelect(); showModal("Mòdul afegit", name);
+            });
+
+            document.getElementById('absence-form')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const raId = parseInt(document.getElementById('abs-ra-id').value);
+                const date = document.getElementById('abs-date').value;
+                const hours = document.getElementById('abs-hours').value;
+                state.absences.push({ id: Date.now(), raId, date, hours: parseFloat(hours) });
+                showModal("Falta registrada", "S'ha comptabilitzat correctament.");
+                switchView('view-summary');
+            });
+        }
+
+        function calculateStats(ra) {
+            const raAbs = state.absences.filter(a => a.raId === ra.id);
+            const totalFaltes = raAbs.reduce((s, a) => s + parseFloat(a.hours), 0);
+            const limit = ra.totalHours * 0.20;
+            const perc = (totalFaltes / ra.totalHours) * 100;
+            
+            let status = "green";
+            if(perc >= 20) status = "red";
+            else if(perc >= 15) status = "yellow";
+
+            return { totalFaltes, limit, perc, status };
+        }
+
+        function renderSummary() {
+            const container = document.getElementById('summary-container');
+            if (!container) return;
+            container.innerHTML = '';
+            state.ras.forEach(ra => {
+                const s = calculateStats(ra);
+                const color = s.status === 'red' ? 'text-red-500' : (s.status === 'yellow' ? 'text-orange-500' : 'text-emerald-500');
+                const bg = s.status === 'red' ? 'bg-red-500' : (s.status === 'yellow' ? 'bg-orange-500' : 'bg-emerald-500');
+
+                const card = document.createElement('div');
+                card.className = `card p-4 border-risk-${s.status} view-transition`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="max-w-[70%]">
+                            <h3 class="font-bold text-slate-700 text-sm leading-tight">${ra.name}</h3>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-lg font-black ${color}">${s.perc.toFixed(1)}%</span>
+                        </div>
+                    </div>
+                    <div class="progress-bar mb-3"><div class="h-full ${bg} transition-all duration-700" style="width:${Math.min(s.perc, 100)}%"></div></div>
+                    <div class="flex justify-between text-[9px] font-bold text-slate-400 uppercase tracking-tighter">
+                        <span>Faltat: <span class="text-slate-600">${s.totalFaltes}h</span></span>
+                        <span>Màxim (20%): <span class="text-slate-600">${s.limit.toFixed(1)}h</span></span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            if (!container) return;
+            container.innerHTML = '';
+            
+            const sortedAbs = [...state.absences].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            if(sortedAbs.length === 0) {
+                container.innerHTML = `<div class="text-center py-20 text-slate-300"><i class="fas fa-ghost text-4xl mb-4"></i><p>Cap falta encara.</p></div>`;
+                return;
+            }
+
+            sortedAbs.forEach(abs => {
+                const ra = state.ras.find(r => r.id === abs.raId);
+                const div = document.createElement('div');
+                div.className = 'bg-white p-4 rounded-2xl border border-slate-100 flex justify-between items-center shadow-sm';
+                div.innerHTML = `
+                    <div>
+                        <p class="font-bold text-slate-800 text-xs">${ra ? ra.name : 'Mòdul'}</p>
+                        <p class="text-[10px] text-orange-500 font-bold uppercase mt-1">${abs.date === TODAY_ISO ? 'Avui' : abs.date}</p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="text-sm font-black text-slate-700">${abs.hours}h</span>
+                        <button onclick="deleteAbs(${abs.id})" class="w-8 h-8 flex items-center justify-center text-slate-200 hover:text-red-500 transition-colors"><i class="fas fa-trash-alt"></i></button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderRAList() {
+            const container = document.getElementById('ra-list');
+            if (!container) return;
+            container.innerHTML = '';
+            state.ras.forEach(ra => {
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-center bg-white p-4 rounded-xl border border-slate-50';
+                div.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-slate-700">${ra.name}</span>
+                        <span class="text-[10px] text-slate-400 font-medium">${ra.totalHours} hores totals</span>
+                    </div>
+                    <button onclick="deleteRA(${ra.id})" class="text-slate-200 hover:text-slate-400"><i class="fas fa-times-circle"></i></button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateRASelect() {
+            const select = document.getElementById('abs-ra-id');
+            if (!select) return;
+            select.innerHTML = '<option value="" disabled selected>Tria l\'assignatura</option>';
+            state.ras.sort((a,b) => a.name.localeCompare(b.name)).forEach(ra => {
+                const opt = document.createElement('option');
+                opt.value = ra.id; opt.textContent = ra.name;
+                select.appendChild(opt);
+            });
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            const targetView = document.getElementById(viewId);
+            if (targetView) targetView.classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active'));
+            
+            if(viewId === 'view-summary') { renderSummary(); document.getElementById('nav-summary')?.classList.add('nav-active'); }
+            if(viewId === 'view-history') { renderHistory(); document.getElementById('nav-history')?.classList.add('nav-active'); }
+            if(viewId === 'view-config') { renderRAList(); document.getElementById('nav-config')?.classList.add('nav-active'); }
+            window.scrollTo(0,0);
+        }
+
+        function deleteAbs(id) { state.absences = state.absences.filter(a => a.id !== id); renderHistory(); renderSummary(); }
+        function deleteRA(id) { state.ras = state.ras.filter(r => r.id !== id); renderRAList(); updateRASelect(); renderSummary(); }
+        function showModal(t, d) { 
+            const title = document.getElementById('modal-title');
+            const desc = document.getElementById('modal-desc');
+            if (title) title.textContent = t; 
+            if (desc) desc.textContent = d; 
+            document.getElementById('custom-modal')?.classList.remove('hidden'); 
+        }
+        function closeModal() { document.getElementById('custom-modal')?.classList.add('hidden'); }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
